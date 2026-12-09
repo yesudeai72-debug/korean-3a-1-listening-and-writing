@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1과 듣기 연습</title>
+<meta name="description" content="한국어 교재 1과 듣기 연습 웹앱. 듣기마다 준비 단계(동아리 영상, 축제 영상)가 있어 질문에 목소리로 녹음하거나 글로 대답해 선생님께 보낼 수 있으며, 준비 1에서는 짧은 동아리 영상과 핵심 낱말(마우스를 올리면 베트남어 뜻)을 보고, 트랙 9(동아리 대화)과 트랙 10(대학 축제 뉴스)을 0.5배에서 1배 속도로 들으면서, 들리는 부분의 지문이 같은 속도로 강조됩니다. 문장을 누르면 그 부분부터 다시 듣고, 한 문장 반복과 지문 가리기, 객관식 문제 풀이와 채점을 할 수 있습니다. 노래방 자막처럼 글자가 채워지는 받아쓰기·쉐도잉 도구입니다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@700&family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<script src="config.js"></script>
+<style>
+/* VOICE: 차분한 교재, 학생이 매일 여는 연습장
+   IDEA: 교재의 듣기 지문 페이지 + 노래방 자막처럼 글자가 채워지는 문장
+   PICTURE: 지문 자체가 그림 — 현재 문장이 밑줄 형광펜으로 채워짐
+   COLOUR and TYPE: 교재 제목의 적갈색 + 지문 제목의 남색, 흰 종이 / Gowun Batang 제목 + Noto Sans KR 본문
+   LAYOUT: 상단 탭과 플레이어, 왼쪽 지문, 오른쪽 문제(좁으면 아래로) */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#15171c);--paper:light-dark(#f6f4f1,#1e2128);--ink:light-dark(#1d1f24,#e9e7e3);--mute:light-dark(#6b6f78,#9da1aa);--line:light-dark(#e2ded8,#2f333c);--red:light-dark(#8e3326,#e0806f);--navy:light-dark(#2d3a6e,#9fb0f0);--hl:light-dark(#ffe58a,#6b5a12);--hlsoft:light-dark(#fff6cf,#2f2a14);--ok:light-dark(#1f7a4a,#6fd39d);--no:light-dark(#b3261e,#ff8a80)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Gowun Batang",serif;font-weight:700;line-height:1.15;margin:0;text-wrap:balance}
+button,input{font:inherit;color:inherit}
+button:focus-visible,input:focus-visible,label:focus-within{outline:3px solid var(--navy);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{padding:22px max(5vw,16px) 0;max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(28px,4vw,40px);color:var(--red)}
+.top p{margin:6px 0 0;color:var(--mute)}
+.tabs{display:flex;gap:4px;margin-top:18px;box-shadow:inset 0 -2px var(--line);overflow-x:auto;scrollbar-width:none}
+.tab{flex:none}
+@media(max-width:600px){.tab{padding:10px 10px 12px;font-size:16px}.tab small{display:none}}
+.tab{border:0;background:none;padding:10px 16px 12px;min-height:44px;cursor:pointer;font-weight:700;color:var(--mute);border-bottom:3px solid transparent;font-size:17px}
+.tab[aria-selected=true]{color:var(--red);border-color:var(--red)}
+.tab small{font-weight:400;font-size:13px;margin-left:6px}
+</style>
+<header class="top">
+  <h1>1과 듣기 연습</h1>
+  <p>속도를 낮춰 들으면서, 들리는 부분이 지문에서 같은 속도로 채워집니다.</p>
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="tab-prep" data-t="prep" aria-selected="true">준비 1<small>영상</small></button>
+    <button class="tab" role="tab" id="tab-t1" data-t="t1" aria-selected="false">듣기 1<small>track 09</small></button>
+    <button class="tab" role="tab" id="tab-prep2" data-t="prep2" aria-selected="false">준비 2<small>영상</small></button>
+    <button class="tab" role="tab" id="tab-t2" data-t="t2" aria-selected="false">듣기 2<small>track 10</small></button>
+  </div>
+</header>
+
+<style>
+.prep{max-width:1240px;margin:0 auto;padding:24px max(5vw,16px) 64px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.prep{grid-template-columns:minmax(0,1fr)}}
+.prep video{width:100%;aspect-ratio:16/9;border-radius:14px;background:#000;display:block}
+.prep h2{font-size:24px;color:var(--navy);margin-bottom:8px}
+.prep p{margin:0 0 14px}
+.words{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px;padding:0;list-style:none}
+.words li{background:var(--bg);border:1px solid var(--line);border-radius:20px;padding:6px 14px;font-weight:500}
+.think{margin:0 0 18px;padding-left:1.2em}
+.think li{margin-bottom:6px}
+.btn.go{background:var(--red);color:#fff;border:0;font-weight:700;border-radius:10px;padding:0 20px}
+[hidden]{display:none!important}
+.ask{margin:0 0 18px}
+.aq{margin:0 0 14px}
+.aq label{display:block;font-weight:500;margin-bottom:6px}
+.aq textarea{width:100%;min-height:56px;resize:vertical;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font:16px/1.5 "Noto Sans KR",system-ui,sans-serif;margin-top:8px}
+.rec{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.recb{min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--bg);cursor:pointer;display:inline-flex;align-items:center;gap:8px;padding:0 16px;font-weight:500}
+.recb .dot{width:12px;height:12px;border-radius:50%;background:var(--red)}
+.recb.on{background:var(--red);border-color:var(--red);color:#fff}.recb.on .dot{background:#fff;border-radius:2px;animation:pulse 1.2s infinite}
+.recb:disabled{opacity:.5;cursor:not-allowed}
+@keyframes pulse{50%{opacity:.35}}
+.rec .rt{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute)}
+.rec audio{height:40px;max-width:100%}
+.del{border:0;background:none;color:var(--mute);cursor:pointer;min-height:44px;font-size:14px;text-decoration:underline}
+.dl{display:inline-block;margin:6px 8px 0 0;color:var(--navy);font-weight:500}
+.live{font-size:14px;color:var(--mute);min-height:1.4em;margin:4px 0 0}
+.savebar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 6px}
+.savebar input{flex:1;min-width:140px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg)}
+.savebar .btn{border-radius:10px}
+.savebar .pri{background:var(--navy);color:var(--bg);border-color:var(--navy);font-weight:700}
+.msg{font-size:14px;min-height:1.4em;margin:0 0 14px!important;color:var(--mute)}
+.vhint{font-size:14px;color:var(--mute);margin:0 0 8px!important}
+.w{position:relative;border-bottom:2px dotted var(--navy);cursor:help;white-space:nowrap}
+.words li.w{border-bottom:1px solid var(--line)}
+.w::after{content:attr(data-tip);position:absolute;left:50%;bottom:calc(100% + 6px);transform:translateX(-50%);background:var(--navy);color:var(--bg);font:500 14px/1.35 "Noto Sans KR",system-ui,sans-serif;padding:6px 10px;border-radius:8px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:4}
+.w:hover::after,.w:focus-visible::after{opacity:1}
+.blind .w{border-bottom-color:transparent}.blind .w::after{display:none}
+</style>
+<section class="prep" id="prep" aria-label="준비 단계">
+  <video id="vid" src="video/prep.mp4" poster="video/poster.jpg" controls playsinline preload="metadata"></video>
+  <div class="card">
+    <h2>공부하기 전에</h2>
+    <p>영상을 보면서 어떤 이야기가 나올지 생각해 보세요.</p>
+    <p class="vhint">새 단어 — 마우스를 올리면 베트남어 뜻이 나와요.</p>
+    <ul class="words" id="words"></ul>
+    <div class="ask" data-stage="prep1"></div>
+    <button class="btn go" id="toT1">듣기 1 시작하기</button>
+  </div>
+</section>
+
+<style>
+.scene{background:var(--red);color:#fff;border-radius:14px;padding:clamp(22px,3vw,34px);min-height:260px;display:flex;flex-direction:column;justify-content:space-between;gap:18px}
+.scene h2{color:#fff;font-size:clamp(26px,3vw,34px)}
+.scene p{margin:0;opacity:.92}
+.flags{display:flex;gap:6px;overflow:hidden}.flags span{flex:none}
+.flags span{width:0;height:0;border-left:14px solid transparent;border-right:14px solid transparent;border-top:22px solid #ffd36b}
+.flags span:nth-child(3n+2){border-top-color:#fff}.flags span:nth-child(3n){border-top-color:#9fd3c7}
+</style>
+<section class="prep prep2" id="prep2" aria-label="준비 2" hidden>
+  <video id="vid2" src="video/prep2.mp4" poster="video/poster2.jpg" controls playsinline preload="metadata"></video>
+  <div class="card">
+    <h2>듣기 전에 이야기해 봐요</h2>
+    <p>듣기 2는 리포터가 한 대학교의 가을 축제 소식을 전하는 뉴스예요. 영상을 먼저 보세요.</p>
+    <div class="ask" data-stage="prep2"></div>
+    <p>뉴스를 들으면서 축제에서 <b>무엇을 하는지</b>, 학생들이 <b>가장 기다리는 행사</b>가 무엇인지 들어 보세요.</p>
+    <button class="btn go" id="toT2">듣기 2 시작하기</button>
+  </div>
+</section>
+
+<style>
+.player{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-bottom:1px solid var(--line)}
+.pin{max-width:1240px;margin:0 auto;padding:12px max(5vw,16px);display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px 16px;align-items:center}
+.ctl{display:flex;gap:6px;align-items:center}
+.btn{min-width:44px;min-height:44px;border-radius:22px;border:1px solid var(--line);background:var(--paper);cursor:pointer;display:grid;place-items:center;padding:0 12px;font-size:14px;white-space:nowrap}
+.btn.play{width:56px;height:56px;border-radius:50%;background:var(--red);color:#fff;border:0}
+.btn.play svg{width:22px;height:22px;fill:currentColor}
+.btn[aria-pressed=true]{background:var(--navy);color:var(--bg);border-color:var(--navy)}
+.seek{display:flex;align-items:center;gap:10px}
+.seek input{flex:1;accent-color:var(--red);height:28px}
+.time{font-variant-numeric:tabular-nums;font-size:14px;color:var(--mute);white-space:nowrap}
+.row2{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center}
+.speed{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.speed b{font-size:14px;color:var(--mute);font-weight:500;margin-right:2px}
+.sp{min-height:36px;min-width:44px;border-radius:18px;border:1px solid var(--line);background:none;cursor:pointer;font-size:14px;font-variant-numeric:tabular-nums}
+.sp[aria-pressed=true]{background:var(--red);border-color:var(--red);color:#fff;font-weight:700}
+.toggles{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
+@media(max-width:600px){.toggles{margin-left:0}.btn{font-size:13px;padding:0 10px}}
+</style>
+<section class="player" aria-label="플레이어">
+  <div class="pin">
+    <div class="ctl">
+      <button class="btn" id="back" aria-label="3초 뒤로">−3초</button>
+      <button class="btn play" id="play" aria-label="재생"><svg viewBox="0 0 24 24" id="ico"><path d="M7 4l13 8-13 8z"/></svg></button>
+      <button class="btn" id="fwd" aria-label="3초 앞으로">+3초</button>
+    </div>
+    <div class="seek"><input type="range" id="bar" min="0" max="100" step="0.05" value="0" aria-label="재생 위치"><span class="time" id="time">0:00 / 0:00</span></div>
+    <div class="row2">
+      <div class="speed" role="group" aria-label="재생 속도"><b>속도</b><span id="spd"></span></div>
+      <div class="toggles">
+        <button class="btn" id="loop" aria-pressed="false">한 문장 반복</button>
+        <button class="btn" id="hide" aria-pressed="false">지문 가리기</button>
+      </div>
+    </div>
+  </div>
+  <audio id="au" preload="auto"></audio>
+</section>
+
+<style>
+.main{max-width:1240px;margin:0 auto;padding:24px max(5vw,16px) 64px;display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:900px){.main{grid-template-columns:minmax(0,1fr)}}
+.card{background:var(--paper);border-radius:14px;padding:clamp(18px,3vw,28px)}
+.head{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px}
+.head h2{font-size:24px;color:var(--navy)}
+.head span{font-size:13px;color:var(--mute)}
+.intro{font-size:14px;color:var(--mute);margin:0 0 12px;min-height:1.6em}
+.intro.on{color:var(--red);font-weight:500}
+.ln{display:grid;grid-template-columns:2em minmax(0,1fr);gap:4px;margin:0 0 12px}
+.who{font-weight:700;color:var(--navy);padding-top:2px}
+.para{margin:0 0 14px}
+.tx{font-size:18px;line-height:1.95;word-break:keep-all}
+.ph{cursor:pointer;border-radius:4px;padding:1px 0;transition:background .15s}
+.ph:hover{background:var(--hlsoft)}
+.ph.cur{background:var(--hlsoft)}
+.ph .c{transition:none}
+.ph.cur .c.on{background:var(--hl);color:light-dark(#000,#fff)}
+.ph.done{color:var(--ink)}
+.blind .ph{color:transparent;background:repeating-linear-gradient(0deg,transparent 0 .35em,var(--line) .35em 1.25em,transparent 1.25em 1.95em)}
+.blind .ph.cur{background:var(--hlsoft)}
+.blind .ph.cur .c.on{color:light-dark(#000,#fff)}
+.tip{font-size:13px;color:var(--mute);margin:16px 0 0}
+</style>
+<main class="main">
+  <section class="card" aria-label="지문">
+    <div class="head"><h2 id="ttl">지문</h2><span id="pg"></span></div>
+    <p class="intro" id="intro">▶ 재생을 누르면 안내 음성 뒤에 지문이 시작됩니다.</p>
+    <div id="tx" class="tx" aria-live="off"></div>
+    <p class="tip">문장을 누르면 그 부분부터 들을 수 있어요. 키보드: Space 재생/정지, ← → 3초 이동</p>
+  </section>
+
+<style>
+.qs h2{font-size:24px;color:var(--red);margin-bottom:4px}
+.qs .sub{color:var(--mute);font-size:14px;margin:0 0 18px}
+.q{margin:0 0 26px;border:0;padding:0}
+.q legend{font-weight:700;margin-bottom:10px;padding:0}
+.q legend u{text-underline-offset:4px}
+.opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;cursor:pointer;background:var(--bg);min-height:44px}
+.opt input{margin-top:5px;accent-color:var(--navy);width:18px;height:18px;flex:none}
+.opt.ok{border-color:var(--ok);box-shadow:inset 0 0 0 1px var(--ok)}
+.opt.no{border-color:var(--no);box-shadow:inset 0 0 0 1px var(--no)}
+.pics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pics .opt{flex-direction:column;align-items:stretch;padding:8px}
+.pics img{width:100%;aspect-ratio:367/288;object-fit:cover;border-radius:6px;display:block}
+.pics .n{display:flex;gap:8px;align-items:center;font-weight:700}
+.pics .n input{margin:0}
+.fb{font-size:15px;margin:4px 0 0;min-height:1.5em}
+.fb.ok{color:var(--ok)}.fb.no{color:var(--no)}
+.acts{display:flex;gap:8px;flex-wrap:wrap}
+.acts .btn{border-radius:10px}
+.acts .pri{background:var(--navy);color:var(--bg);border-color:var(--navy);font-weight:700}
+.score{margin:14px 0 0;font-weight:700;color:var(--navy);min-height:1.6em}
+</style>
+  <section class="card qs" aria-label="문제">
+    <h2 id="qttl">잘 듣고 질문에 답하세요</h2>
+    <p class="sub">먼저 지문을 가리고 들어 본 뒤 풀어 보세요.</p>
+    <form id="qf"></form>
+    <div class="acts">
+      <button class="btn pri" id="check" type="button">채점하기</button>
+      <button class="btn" id="reset" type="button">다시 풀기</button>
+      <button class="btn" id="next" type="button">다음: 준비 2 →</button>
+    </div>
+    <p class="score" id="score" aria-live="polite"></p>
+  </section>
+</main>
+
+<script>
+{
+const T = {
+  t1:{src:'audio/trk09.mp3',page:'p.34',title:'듣기 1 지문',lines:[
+    ['남',[['동아리 설명회를 한다고 하는데 같이 갈래요?',7.65,10.82]]],
+    ['여',[['동아리에 가입하려고요?',11.87,13.38]]],
+    ['남',[['네,',14.43,14.87],['선배가 동아리 활동이 대학 생활에서 아주 중요하다고 했어요.',15.6,20.49],['한국 친구들과 어울릴 수 있는 기회가 많기 때문에',21.38,24.82],['유학 생활에 도움이 된대요.',25.45,27.24]]],
+    ['여',[['저도 그렇다고 들었어요.',28.28,30.0],['알리 씨는 무슨 동아리에 가입하려고 해요?',30.87,33.84]]],
+    ['남',[['아직 잘 모르겠어요.',34.9,36.49],['그래서 여러 동아리 설명회에 참석해 보고',37.16,40.39],['어느 동아리에 가입할지 정하려고요.',40.98,43.41]]],
+    ['여',[['알리 씨는 사진 찍는 걸 좋아하니까',44.48,47.52],['사진 동아리에 가입하면 좋겠네요.',47.87,50.36]]],
+    ['남',[['글쎄요.',51.4,52.11],['저는 자원봉사에 더 관심이 많아서요.',52.76,55.85],['유진 씨는 운동 좋아하죠?',56.65,58.62],['우리 학교 스키 동아리가 유명하다고 들었는데',59.5,62.37],['관심 없어요?',62.79,63.71]]],
+    ['여',[['그래요?',64.78,65.25],['스키 동아리가 유명하대요?',65.87,67.56],['그럼 저도 가 보고 싶어요. 함께 가요.',68.15,71.08]]]
+  ],qs:[
+    {q:'1) 두 사람이 지금 가려고 하는 곳은 어디입니까?',o:['동아리 설명회','자원봉사 설명회','유학 생활 안내 모임'],a:0,
+     why:'남자가 “동아리 설명회를 한다고 하는데 같이 갈래요?”라고 했어요.'},
+    {q:'2) 다음 중 맞는 것을 고르세요.',o:['남자는 자원봉사에 관심이 많다.','여자는 사진 동아리에 가입하고 싶다.','남자는 스키 동아리에 가입하고 싶다.'],a:0,
+     why:'남자는 “자원봉사에 더 관심이 많아서요”라고 했어요. 사진은 남자(알리)가 좋아하는 것이고, 스키 동아리에 관심을 보인 사람은 여자예요.'}
+  ]},
+  t2:{src:'audio/trk10.mp3',page:'p.35',title:'듣기 2 지문',lines:[
+    [null,[['서울대학교는 내일부터 사흘 동안 가을 축제를 엽니다.',7.59,11.73],['학생들의 노래자랑부터 씨름 대회까지 다양하고 재미있는 행사들이 준비되어 있다고 하는군요.',12.76,18.71]]],
+    [null,[['축제 기간 동안에 학생들이 가장 기다리는 행사는',19.74,23.09],['마지막 날 저녁에 열리는 유명 가수들의 공연이라고 합니다.',23.56,27.47],['이번 서울대학교 축제 공연에는',28.52,30.39],['이 학교 졸업생인 강산 씨와 라이유, 4PM 등',30.72,33.67],['유명 가수들이 많이 나온다고 하는데요.',34.22,37.44],['근처에 사는 주민들도 공연을 보기 위해 많이 올 거라고 하니까',38.49,42.43],['앞자리에 앉으려면 일찍 서둘러야 할 것 같습니다.',42.94,46.16],['또한 학생들이 축제 기간 동안 학생회관 앞에서 직접 만든 음식을 판다고 합니다.',47.2,52.76],['음식을 팔아서 모은 돈은 모두 생활이 어려운 이웃에게 나눠 줄 거라고 합니다.',53.79,59.28],['지금까지 리포터 김민지였습니다.',60.3,62.57]]]
+  ],qs:[
+    {q:'1) 다음 중 맞는 것을 고르세요.',o:['축제 기간 동안 노래자랑을 할 것이다.','이 학교의 씨름 대회는 모두가 가장 기다리는 행사다.','학생들이 만든 음식을 이웃에게 무료로 나눠 줄 것이다.'],a:0,
+     why:'“학생들의 노래자랑부터 씨름 대회까지” 행사가 준비되어 있어요. 가장 기다리는 행사는 가수들의 공연이고, 음식은 팔아서 모은 돈을 이웃에게 나눠 줘요.'},
+    {q:'2) 이 학교의 축제에서 볼 수 <u>없는</u> 것은 무엇일까요?',pics:['img/pic1.jpg','img/pic2.jpg','img/pic3.jpg','img/pic4.jpg'],alt:['학생이 음식을 파는 모습','사람들이 춤을 추는 모습','가수가 무대에서 노래하는 모습','씨름하는 모습'],a:1,
+     why:'음식 판매, 가수 공연, 씨름 대회는 나오지만 춤 대회는 나오지 않아요.'}
+  ]}
+};
+const VOCAB=[
+  {ko:'동아리 설명회',vi:'buổi giới thiệu câu lạc bộ',re:/동아리 설명회/g},
+  {ko:'가입하다',vi:'gia nhập, đăng ký tham gia',re:/가입(?=하|할)/g},
+  {ko:'어울리다',vi:'hòa đồng, giao lưu, chơi cùng',re:/어울(?=리|릴|려)/g},
+  {ko:'설명회',vi:'buổi giới thiệu, buổi thuyết trình',re:/설명회/g},
+  {ko:'참석하다',vi:'tham dự, có mặt',re:/참석(?=하|해|할)/g},
+  {ko:'정하다',vi:'quyết định, chọn',re:/정(?=하려|해|할)/g},
+  {ko:'글쎄요',vi:'Để xem nào… / Tôi cũng không chắc',re:/글쎄요/g},
+  {ko:'관심이 많다',vi:'rất quan tâm, rất có hứng thú',re:/관심이 많/g}
+];
+const tipOf=v=>v.ko+' · '+v.vi;
+function vocabKeys(t){
+  const k=new Array([...t].length).fill(-1);
+  VOCAB.forEach((v,vi)=>{v.re.lastIndex=0;let m;while((m=v.re.exec(t))){
+    // extend match to the end of the word (eojeol) for conjugated forms
+    let s=m.index,e=s+m[0].length;
+    if(!/ /.test(m[0])||vi===7){while(e<t.length&&!/[\s,.?!]/.test(t[e]))e++}
+    if(k.slice(s,e).some(x=>x>=0))continue;
+    for(let i=s;i<e;i++)k[i]=vi}});
+  return k;
+}
+const ASK={
+  prep1:['여러분은 어떤 동아리에 가입하고 싶어요?','동아리 활동은 유학 생활에 어떤 도움이 될까요?'],
+  prep2:['여러분 학교나 고향에는 어떤 축제가 있어요?','대학 축제에서는 보통 무엇을 해요?','축제에 간다면 어떤 행사가 가장 기대돼요?']
+};
+const SPEEDS=[0.5,0.6,0.7,0.75,0.8,0.9,1];
+const $=s=>document.querySelector(s);
+const au=$('#au'),bar=$('#bar'),tx=$('#tx');
+const store={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:v}catch(e){return d}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+let cur='t1',phs=[],active=-1,loopIdx=-1,loopOn=false;
+let rate=parseFloat(store.get('rate','0.75'));if(!SPEEDS.includes(rate))rate=0.75;
+
+const fmt=s=>{s=Math.max(0,s||0);return Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0')};
+const weight=ch=>/[\s,.?!·]/.test(ch)?0:1;
+
+function render(){
+  const d=T[cur];
+  $('#ttl').textContent=d.title;$('#pg').textContent=d.page+' · track '+(cur==='t1'?'09':'10');
+  phs=[];
+  tx.innerHTML='';
+  d.lines.forEach(([who,parts])=>{
+    const wrap=document.createElement(who?'div':'p');
+    wrap.className=who?'ln':'para';
+    let body=wrap;
+    if(who){const w=document.createElement('span');w.className='who';w.textContent=who;wrap.appendChild(w);body=document.createElement('div');wrap.appendChild(body)}
+    parts.forEach(([t,s,e],i)=>{
+      const sp=document.createElement('span');sp.className='ph';sp.tabIndex=0;sp.setAttribute('role','button');
+      const cs=[];let tot=0;
+      const keys=cur==='t1'?vocabKeys(t):[];let box=sp,lastK=-1;
+      [...t].forEach((ch,ci)=>{
+        const kk=keys[ci]??-1;
+        if(kk!==lastK){box=sp;if(kk>=0){box=document.createElement('span');box.className='w';box.dataset.tip=tipOf(VOCAB[kk]);sp.appendChild(box)}lastK=kk}
+        const c=document.createElement('span');c.className='c';c.textContent=ch;box.appendChild(c);const w=weight(ch);tot+=w;cs.push({el:c,acc:tot,w})});
+      const idx=phs.length;
+      sp.addEventListener('click',()=>jump(idx));
+      sp.addEventListener('keydown',ev=>{if(ev.key==='Enter'){ev.preventDefault();jump(idx)}});
+      body.appendChild(sp);
+      if(i<parts.length-1)body.appendChild(document.createTextNode(' '));
+      phs.push({el:sp,s,e,cs,tot,lit:0});
+    });
+    tx.appendChild(wrap);
+  });
+  active=-1;loopIdx=-1;
+  renderQs();
+}
+
+function renderQs(){
+  const d=T[cur];
+  $('#qf').innerHTML=d.qs.map((q,qi)=>{
+    const name='q'+cur+qi;
+    const opts=q.pics
+      ?'<div class="pics">'+q.pics.map((p,i)=>`<label class="opt" data-i="${i}"><span class="n"><input type="radio" name="${name}" value="${i}">${'①②③④'[i]}</span><img src="${p}" alt="${q.alt[i]}"></label>`).join('')+'</div>'
+      :q.o.map((o,i)=>`<label class="opt" data-i="${i}"><input type="radio" name="${name}" value="${i}"><span>${'①②③④'[i]} ${o}</span></label>`).join('');
+    return `<fieldset class="q" data-q="${qi}"><legend>${q.q}</legend>${opts}<p class="fb" aria-live="polite"></p></fieldset>`;
+  }).join('');
+  $('#score').textContent='';
+}
+
+function check(){
+  const d=T[cur];let right=0,answered=0;
+  document.querySelectorAll('#qf .q').forEach(fs=>{
+    const q=d.qs[+fs.dataset.q];const sel=fs.querySelector('input:checked');const fb=fs.querySelector('.fb');
+    fs.querySelectorAll('.opt').forEach(o=>o.classList.remove('ok','no'));
+    if(!sel){fb.className='fb';fb.textContent='답을 골라 주세요.';return}
+    answered++;const v=+sel.value;
+    if(v===q.a){right++;sel.closest('.opt').classList.add('ok');fb.className='fb ok';fb.textContent='정답! '+q.why}
+    else{sel.closest('.opt').classList.add('no');fb.className='fb no';fb.textContent='다시 들어 보세요. (정답은 '+'①②③④'[q.a]+') '+q.why}
+  });
+  $('#score').textContent=answered?`${d.qs.length}문제 중 ${right}문제 맞았어요.`:'';
+}
+
+function load(t){
+  document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',b.dataset.t===t));
+  const isPrep=t==='prep'||t==='prep2';
+  $('#prep').hidden=t!=='prep';$('#prep2').hidden=t!=='prep2';$('.player').hidden=isPrep;$('.main').hidden=isPrep;
+  if(location.hash!=='#'+t)history.replaceState(null,'','#'+t);
+  if(isPrep){au.pause();(t==='prep'?$('#vid2'):$('#vid')).pause();return}
+  $('#vid').pause();$('#vid2').pause();
+  if(t===cur&&au.src)return;
+  cur=t;
+  au.pause();au.src=T[t].src;au.load();au.playbackRate=rate;
+  render();setIcon();tick(true);
+  $('#next').textContent=t==='t1'?'다음: 준비 2 →':'처음으로 ↺';
+}
+
+function jump(i){
+  const p=phs[i];if(!p)return;
+  au.currentTime=Math.max(0,p.s-0.12);loopIdx=i;
+  const pr=au.play();if(pr&&pr.catch)pr.catch(()=>{});
+}
+
+function paint(t){
+  let a=-1;
+  for(let i=0;i<phs.length;i++){if(t>=phs[i].s-0.05&&t<phs[i].e+0.25){a=i;break}}
+  if(a!==active){
+    if(active>=-0&&phs[active]){const o=phs[active];o.el.classList.remove('cur');o.cs.forEach(c=>c.el.classList.remove('on'));o.lit=0}
+    active=a;
+    if(a>=0){phs[a].el.classList.add('cur');if(!au.paused)phs[a].el.scrollIntoView({block:'nearest',behavior:'smooth'});if(!loopOn)loopIdx=a}
+  }
+  if(a>=0){
+    const p=phs[a];const f=Math.min(1,Math.max(0,(t-p.s)/(p.e-p.s)));const need=f*p.tot;
+    let lit=0;for(let k=0;k<p.cs.length;k++){if(p.cs[k].acc-(p.cs[k].w?0.5:0)<=need||(f>=1))lit=k+1;else break}
+    if(lit!==p.lit){p.cs.forEach((c,k)=>c.el.classList.toggle('on',k<lit));p.lit=lit}
+  }
+  const first=phs[0];
+  const intro=$('#intro');
+  if(first&&t<first.s-0.05&&!au.paused){intro.textContent='안내 음성이 나오고 있어요…';intro.classList.add('on')}
+  else{intro.textContent=au.paused&&t<0.1?'▶ 재생을 누르면 안내 음성 뒤에 지문이 시작됩니다.':'';intro.classList.remove('on')}
+}
+
+let dragging=false;
+function tick(once){
+  const t=au.currentTime,d=au.duration||0;
+  if(loopOn&&loopIdx>=0&&phs[loopIdx]&&!au.paused&&t>phs[loopIdx].e+0.2){au.currentTime=Math.max(0,phs[loopIdx].s-0.12)}
+  if(!dragging){bar.max=d||100;bar.value=t}
+  $('#time').textContent=fmt(t)+' / '+fmt(d);
+  paint(t);
+  if(!once&&!au.paused)requestAnimationFrame(()=>tick());
+}
+function setIcon(){
+  $('#ico').innerHTML=au.paused?'<path d="M7 4l13 8-13 8z"/>':'<path d="M6 4h4v16H6zM14 4h4v16h-4z"/>';
+  $('#play').setAttribute('aria-label',au.paused?'재생':'일시정지');
+}
+function toggle(){if(au.paused){const p=au.play();if(p&&p.catch)p.catch(()=>{})}else au.pause()}
+
+$('#spd').innerHTML=SPEEDS.map(s=>`<button class="sp" data-s="${s}" aria-pressed="${s===rate}">${s===1?'1.0':s}×</button>`).join(' ');
+$('#spd').addEventListener('click',e=>{const b=e.target.closest('.sp');if(!b)return;rate=+b.dataset.s;au.playbackRate=rate;store.set('rate',rate);document.querySelectorAll('.sp').forEach(x=>x.setAttribute('aria-pressed',+x.dataset.s===rate))});
+au.preservesPitch=true;
+au.addEventListener('play',()=>{au.playbackRate=rate;setIcon();tick()});
+au.addEventListener('pause',()=>{setIcon();tick(true)});
+au.addEventListener('ended',()=>{setIcon();tick(true)});
+au.addEventListener('loadedmetadata',()=>{au.playbackRate=rate;tick(true)});
+au.addEventListener('seeked',()=>tick(true));
+$('#play').addEventListener('click',toggle);
+$('#back').addEventListener('click',()=>{au.currentTime=Math.max(0,au.currentTime-3);tick(true)});
+$('#fwd').addEventListener('click',()=>{au.currentTime=Math.min(au.duration||0,au.currentTime+3);tick(true)});
+bar.addEventListener('input',()=>{dragging=true;au.currentTime=+bar.value;paint(+bar.value);$('#time').textContent=fmt(+bar.value)+' / '+fmt(au.duration)});
+bar.addEventListener('change',()=>{dragging=false});
+$('#loop').addEventListener('click',e=>{loopOn=!loopOn;e.currentTarget.setAttribute('aria-pressed',loopOn);if(loopOn&&loopIdx<0&&active>=0)loopIdx=active});
+$('#hide').addEventListener('click',e=>{const on=!tx.classList.contains('blind');tx.classList.toggle('blind',on);e.currentTarget.setAttribute('aria-pressed',on);e.currentTarget.textContent=on?'지문 보이기':'지문 가리기'});
+$('#check').addEventListener('click',check);
+$('#reset').addEventListener('click',renderQs);
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>load(b.dataset.t)));
+document.addEventListener('keydown',e=>{
+  if(!$('#prep').hidden||!$('#prep2').hidden)return;
+  if(e.target.matches('input[type=radio],button,.ph'))if(e.key===' ')return;
+  if(e.key===' '&&!e.target.matches('input[type=range]')){e.preventDefault();toggle()}
+  else if(e.key==='ArrowLeft'&&!e.target.matches('input')){au.currentTime=Math.max(0,au.currentTime-3);tick(true)}
+  else if(e.key==='ArrowRight'&&!e.target.matches('input')){au.currentTime=Math.min(au.duration||0,au.currentTime+3);tick(true)}
+});
+window.addEventListener('hashchange',()=>{const h=location.hash.slice(1);if(T[h]||h==='prep'||h==='prep2')load(h)});
+$('#words').innerHTML=VOCAB.map(v=>`<li class="w" tabindex="0" data-tip="${tipOf(v)}">${v.ko}</li>`).join('');
+$('#toT1').addEventListener('click',()=>{load('t1');scrollTo(0,0)});
+$('#toT2').addEventListener('click',()=>{load('t2');scrollTo(0,0)});
+$('#next').addEventListener('click',()=>{load(cur==='t1'?'prep2':'prep');scrollTo(0,0)});
+// ---- 준비 단계 대답: 녹음 + 글 + 선생님께 제출 (config.js의 SUBMIT_URL) ----
+const URL_=(window.SUBMIT_URL||'').trim();
+const MAXSEC=90;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const canRec=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia&&window.MediaRecorder);
+const MIME=(()=>{if(!window.MediaRecorder)return '';for(const m of ['audio/webm;codecs=opus','audio/mp4','audio/webm','audio/ogg'])if(MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))return m;return ''})();
+const extOf=t=>/mp4|aac|m4a/.test(t)?'m4a':/ogg/.test(t)?'ogg':'webm';
+const recs={prep1:[],prep2:[]};
+let rec=null; // {st,i,mr,stream,chunks,t0,timer,btn}
+const fmtS=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+document.querySelectorAll('.ask').forEach(box=>{
+  const st=box.dataset.stage;
+  box.innerHTML=ASK[st].map((q,i)=>`<div class="aq" data-i="${i}"><label for="a-${st}-${i}">${i+1}. ${q}</label>
+   <div class="rec"><button class="recb" type="button" ${canRec?'':'disabled'}><span class="dot"></span><span class="lb">녹음하기</span></button><span class="rt"></span><audio controls hidden></audio><button class="del" type="button" hidden>지우기</button></div>
+   <textarea id="a-${st}-${i}" placeholder="글로 대답을 써도 돼요. (선택)"></textarea><p class="live"></p></div>`).join('')
+   +`<div class="savebar"><input id="nm-${st}" placeholder="이름" autocomplete="off" maxlength="40"><button class="btn pri sv" type="button">선생님께 보내기</button></div><p class="msg" aria-live="polite"></p>`;
+  if(!canRec)box.querySelector('.live').textContent='이 브라우저에서는 녹음할 수 없어요. 글로 대답해 주세요.';
+  box.querySelectorAll('.aq').forEach(aq=>{
+    const i=+aq.dataset.i;
+    aq.querySelector('.recb').addEventListener('click',e=>toggleRec(st,i,aq));
+    aq.querySelector('.del').addEventListener('click',()=>{recs[st][i]=null;const a=aq.querySelector('audio');URL.revokeObjectURL(a.src);a.removeAttribute('src');a.hidden=true;aq.querySelector('.del').hidden=true;aq.querySelector('.rt').textContent='';aq.querySelector('.lb').textContent='녹음하기'});
+  });
+  box.querySelector('.sv').addEventListener('click',()=>submit(st,box));
+  try{const n=localStorage.getItem('nm');if(n)box.querySelector('input').value=n}catch(e){}
+});
+async function toggleRec(st,i,aq){
+  if(rec&&rec.st===st&&rec.i===i){rec.mr.stop();return}
+  if(rec){rec.mr.stop()}
+  const live=aq.querySelector('.live');live.textContent='';
+  au.pause();$('#vid').pause();$('#vid2').pause();
+  let stream;
+  try{stream=await navigator.mediaDevices.getUserMedia({audio:true})}
+  catch(err){live.textContent='마이크를 쓸 수 없어요. 브라우저에서 마이크를 허용해 주세요.';return}
+  let mr;try{mr=MIME?new MediaRecorder(stream,{mimeType:MIME}):new MediaRecorder(stream)}catch(err){stream.getTracks().forEach(t=>t.stop());live.textContent='녹음을 시작하지 못했어요.';return}
+  const btn=aq.querySelector('.recb'),rt=aq.querySelector('.rt');
+  const r={st,i,mr,stream,chunks:[],t0:Date.now(),btn};rec=r;
+  mr.ondataavailable=ev=>{if(ev.data&&ev.data.size)r.chunks.push(ev.data)};
+  mr.onstop=()=>{
+    clearInterval(r.timer);stream.getTracks().forEach(t=>t.stop());btn.classList.remove('on');
+    const type=mr.mimeType||MIME||'audio/webm';const blob=new Blob(r.chunks,{type});
+    if(rec===r)rec=null;
+    if(!blob.size){aq.querySelector('.lb').textContent='녹음하기';rt.textContent='';live.textContent='녹음된 소리가 없어요. 다시 해 보세요.';return}
+    recs[st][i]={blob,type,sec:Math.round((Date.now()-r.t0)/1000)};
+    const a=aq.querySelector('audio');if(a.src)URL.revokeObjectURL(a.src);a.src=URL.createObjectURL(blob);a.hidden=false;
+    aq.querySelector('.del').hidden=false;aq.querySelector('.lb').textContent='다시 녹음';rt.textContent=fmtS(recs[st][i].sec);
+  };
+  mr.start(1000);btn.classList.add('on');aq.querySelector('.lb').textContent='멈추기';
+  r.timer=setInterval(()=>{const s=(Date.now()-r.t0)/1000;rt.textContent=fmtS(s)+' / '+fmtS(MAXSEC);if(s>=MAXSEC)mr.stop()},250);
+}
+const b64=blob=>new Promise((ok,no)=>{const fr=new FileReader();fr.onload=()=>ok(String(fr.result).split(',')[1]||'');fr.onerror=no;fr.readAsDataURL(blob)});
+let sending=false;
+async function submit(st,box){
+  if(sending)return;
+  const msg=box.querySelector('.savebar+.msg');const name=box.querySelector('input').value.trim();
+  if(rec&&rec.st===st){msg.textContent='먼저 녹음을 멈춰 주세요.';return}
+  const texts=[...box.querySelectorAll('textarea')].map(t=>t.value.trim());
+  const rs=recs[st];
+  if(!name){msg.textContent='이름을 써 주세요.';box.querySelector('input').focus();return}
+  if(!texts.some(Boolean)&&!rs.some(Boolean)){msg.textContent='녹음이나 글로 하나 이상 대답해 주세요.';return}
+  try{localStorage.setItem('nm',name)}catch(e){}
+  if(!URL_){msg.innerHTML='아직 선생님의 제출 주소가 설정되지 않았어요. 녹음은 아래에서 내려받아 선생님께 보내 주세요.'+dlLinks(st,name);return}
+  sending=true;const btn=box.querySelector('.sv');btn.disabled=true;msg.textContent='보내는 중… 창을 닫지 마세요.';
+  try{
+    const recordings=[];
+    for(let i=0;i<rs.length;i++)if(rs[i])recordings.push({q:i+1,mime:rs[i].type.split(';')[0],ext:extOf(rs[i].type),sec:rs[i].sec,data:await b64(rs[i].blob)});
+    const body=JSON.stringify({stage:st,name,questions:ASK[st],answers:texts,recordings});
+    const res=await fetch(URL_,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body});
+    const j=await res.json().catch(()=>({}));
+    if(!res.ok||!j.ok)throw new Error(j.error||('HTTP '+res.status));
+    msg.textContent=name+' 님의 대답을 선생님께 보냈어요. 잘했어요!';
+    box.querySelectorAll('textarea').forEach(t=>t.value='');
+    box.querySelectorAll('.del').forEach(d=>{if(!d.hidden)d.click()});
+  }catch(err){
+    msg.innerHTML='보내지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요. 계속 안 되면 녹음을 내려받아 선생님께 보내 주세요.'+dlLinks(st,name);
+  }finally{sending=false;btn.disabled=false}
+}
+function dlLinks(st,name){
+  return recs[st].map((r,i)=>r?` <a class="dl" href="${r.blob&&URL.createObjectURL(r.blob)}" download="${esc(name)}_${st}_${i+1}.${extOf(r.type)}">${i+1}번 녹음 내려받기</a>`:'').join('');
+}
+const h0=location.hash.slice(1);
+load(T[h0]||h0==='prep2'?h0:'prep');
+}
+</script>
+</body>
+</html>
